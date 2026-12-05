@@ -60,7 +60,6 @@ class ShakeShackCrawler(BaseCrawler):
                         description=description or None,
                         price=parse_won(prices[-1].get_text(" ", strip=True)) if prices else None,
                         detail_url=f"{MENU_URL}#tab1",
-                        is_limited="한정" in description,
                     )
                 )
 

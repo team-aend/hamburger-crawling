@@ -22,6 +22,10 @@ from src.models.burger import (
 
 logger = logging.getLogger(__name__)
 
+# products.status 값 (관리자 화면의 판매 상태와 동일)
+STATUS_ACTIVE = "ACTIVE"
+STATUS_TEMPORARY = "TEMPORARY"  # 기간 한정 판매
+
 PRICE_CHANNEL = "STORE"
 NUTRITION_FIELDS = list(NutritionInfo.model_fields)
 
@@ -112,7 +116,9 @@ class DatabaseStorage:
                 description=item.description,
                 image_url=item.image_url,
                 is_limited=item.is_limited,
-                status="ACTIVE",
+                status=STATUS_TEMPORARY if item.is_limited else STATUS_ACTIVE,
+                released_at=item.released_at,
+                discontinued_at=item.discontinued_at,
             )
             session.add(product)
             session.flush()
@@ -123,8 +129,12 @@ class DatabaseStorage:
             # 009·010 마이그레이션에서 넣은 자체 이미지 경로는 덮어쓰지 않음
             if item.image_url and not product.image_url:
                 product.image_url = item.image_url
-            product.is_limited = item.is_limited
-            product.status = "ACTIVE"
+            # 한정으로 판별된 메뉴만 표시를 덮어씀. 판별 못 한 메뉴는 관리자가 입력한 값을 유지
+            if item.is_limited:
+                product.is_limited = True
+                product.status = STATUS_TEMPORARY
+                product.released_at = item.released_at or product.released_at
+                product.discontinued_at = item.discontinued_at or product.discontinued_at
             product.updated_at = now
             stats["product_updated"] += 1
 

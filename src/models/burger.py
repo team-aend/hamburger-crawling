@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -56,9 +56,18 @@ class BurgerItem(BaseModel):
     description: Optional[str] = Field(None, description="메뉴 설명")
     image_url: Optional[str] = Field(None, description="자체 메뉴 이미지 경로 (크롤러는 브랜드 공식 이미지를 수집하지 않아 비워 둠)")
     detail_url: Optional[str] = Field(None, description="상세 페이지 URL")
-    is_limited: bool = Field(default=False, description="한정 메뉴 여부")
+    is_limited: bool = Field(default=False, description="한정 메뉴 여부 (설명에 '한정'이 있으면 자동으로 True)")
+    released_at: Optional[date] = Field(None, description="한정 메뉴 출시일 (사이트가 알려줄 때만)")
+    discontinued_at: Optional[date] = Field(None, description="한정 메뉴 판매 종료일 (사이트가 알려줄 때만)")
     nutrition: NutritionInfo = Field(default_factory=NutritionInfo, description="단품 영양성분")
     crawled_at: datetime = Field(default_factory=utcnow, description="수집 일시(UTC)")
+
+    @model_validator(mode="after")
+    def _limited_from_description(self) -> "BurgerItem":
+        """브랜드 표시가 없어도 설명에 '시즌 한정', '한정판' 등이 있으면 한정 메뉴로 봄"""
+        if not self.is_limited and self.description and "한정" in self.description:
+            self.is_limited = True
+        return self
 
     def to_flat_dict(self) -> dict:
         """CSV 저장을 위해 중첩된 영양성분 필드를 평탄화한 딕셔너리 반환"""
