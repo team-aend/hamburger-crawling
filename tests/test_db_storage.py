@@ -163,11 +163,11 @@ def product_state(db):
         return p.status, p.is_limited, p.released_at, p.discontinued_at
 
 
-def test_new_limited_item_saved_as_temporary_with_sale_period(db):
+def test_new_limited_item_saved_as_active_with_sale_period(db):
     db.upsert_burgers(
         [make_item(is_limited=True, released_at=date(2026, 9, 17), discontinued_at=date(2026, 10, 21))]
     )
-    assert product_state(db) == ("TEMPORARY", True, date(2026, 9, 17), date(2026, 10, 21))
+    assert product_state(db) == ("ACTIVE", True, date(2026, 9, 17), date(2026, 10, 21))
 
 
 def test_new_regular_item_saved_as_active(db):
@@ -175,10 +175,10 @@ def test_new_regular_item_saved_as_active(db):
     assert product_state(db) == ("ACTIVE", False, None, None)
 
 
-def test_existing_product_becomes_temporary_when_detected_limited(db):
+def test_existing_product_marked_limited_when_detected(db):
     db.upsert_burgers([make_item()])
     db.upsert_burgers([make_item(is_limited=True, discontinued_at=date(2026, 12, 31))])
-    assert product_state(db) == ("TEMPORARY", True, None, date(2026, 12, 31))
+    assert product_state(db) == ("ACTIVE", True, None, date(2026, 12, 31))
 
 
 def test_admin_limited_flag_kept_when_crawler_cannot_tell(db):
@@ -186,14 +186,14 @@ def test_admin_limited_flag_kept_when_crawler_cannot_tell(db):
     db.upsert_burgers([make_item()])
     with db.SessionLocal() as session:
         p = session.scalar(select(ProductORM))
-        p.is_limited, p.status, p.discontinued_at = True, "TEMPORARY", date(2026, 11, 30)
+        p.is_limited, p.status, p.discontinued_at = True, "DISCONTINUED", date(2026, 11, 30)
         session.commit()
 
     db.upsert_burgers([make_item()])
-    assert product_state(db) == ("TEMPORARY", True, None, date(2026, 11, 30))
+    assert product_state(db) == ("DISCONTINUED", True, None, date(2026, 11, 30))
 
 
 def test_admin_dates_kept_when_crawler_has_none(db):
     db.upsert_burgers([make_item(is_limited=True, released_at=date(2026, 9, 1), discontinued_at=date(2026, 10, 1))])
     db.upsert_burgers([make_item(description="시즌 한정 버거")])  # 날짜 없이 한정만 판별
-    assert product_state(db) == ("TEMPORARY", True, date(2026, 9, 1), date(2026, 10, 1))
+    assert product_state(db) == ("ACTIVE", True, date(2026, 9, 1), date(2026, 10, 1))
