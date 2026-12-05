@@ -2,8 +2,11 @@ name: Weekly crawl
 
 on:
   schedule:
-    # 매주 월요일 09:00 KST (UTC 00:00)
-    - cron: "0 0 * * 1"
+    # 매주 월·목 09:17 KST (UTC 00:17)
+    # Supabase 무료 프로젝트는 7일 동안 DB 활동이 없으면 일시정지됨. 예약 실행은 몇 시간씩 늦게 돌아서
+    # 주 1회면 간격이 7일을 넘겨 정지된 DB에 연결하지 못함 (11/9~11/30 실패). 주 2회로 간격을 4일 이하로 유지.
+    # 정각은 GitHub 예약 실행이 몰려 더 늦어지므로 17분에 실행.
+    - cron: "17 0 * * 1,4"
   workflow_dispatch:
     inputs:
       dry_run:
