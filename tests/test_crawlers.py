@@ -1,5 +1,7 @@
 """저장해 둔 실제 사이트 응답(tests/fixtures)으로 브랜드별 파싱 결과를 검증 (네트워크 접속 없음)"""
 
+from datetime import date
+
 import pytest
 
 from src.crawlers import (
@@ -68,7 +70,11 @@ def test_mcdonalds_nutrition_matched_for_every_burger(mcdonalds_items):
 
 
 def test_mcdonalds_limited_menu_by_end_date(mcdonalds_items):
-    assert by_name(mcdonalds_items)["맥크리스피 고추장 버터"].is_limited  # 2026.October.21st 종료
+    limited = by_name(mcdonalds_items)["맥크리스피 고추장 버터"]
+    assert limited.is_limited  # 2026.October.21st 종료
+    assert (limited.released_at, limited.discontinued_at) == (date(2026, 9, 17), date(2026, 10, 21))
+    big_mac = by_name(mcdonalds_items)["빅맥"]
+    assert (big_mac.released_at, big_mac.discontinued_at) == (None, None)  # 상시 메뉴는 날짜를 채우지 않음
 
 
 # ---------------------------------------------------------------- 버거킹

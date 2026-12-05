@@ -10,6 +10,7 @@ from src.crawlers.utils import (
     parse_price,
     strip_html,
 )
+from src.models.burger import BurgerItem
 
 
 @pytest.mark.parametrize(
@@ -65,3 +66,12 @@ def test_match_by_name_prefers_exact_then_loose():
     assert match_by_name("리아불고기", *tables)["v"] == 2
     assert match_by_name("치킨버거", *tables)["v"] == 1
     assert match_by_name("없는버거", *tables) is None
+
+
+@pytest.mark.parametrize(
+    "description, limited",
+    [("탱글한 새우패티의 리아 새우 한정판", True), ("시즌 한정 버거", True), ("불에 직접 구운 순 쇠고기 패티", False), (None, False)],
+)
+def test_burger_item_limited_from_description(description, limited):
+    item = BurgerItem(brand="롯데리아", brand_slug="lotteria", name="리아 두툼새우", description=description)
+    assert item.is_limited is limited

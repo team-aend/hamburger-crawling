@@ -1,6 +1,7 @@
 import logging
 import re
-from typing import List
+from datetime import date, datetime
+from typing import List, Optional
 
 from src.crawlers.base import BaseCrawler
 from src.crawlers.utils import build_name_tables, clean_name, match_by_name, parse_number, strip_html
@@ -10,6 +11,8 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.mcdonalds.co.kr"
 API_URL = f"{BASE_URL}/api/v1/kor"
+# 판매 종료일이 이 기간 안이면 한정 메뉴 (상시 메뉴는 수십 년 뒤 날짜가 들어 있음)
+LIMITED_WITHIN_DAYS = 365 * 2
 BURGER_MAIN_CATEGORY = 1
 BURGER_SUB_CATEGORY_ALL = 16
 
@@ -79,7 +82,7 @@ class McDonaldsCrawler(BaseCrawler):
                         f"{BASE_URL}/kor/menu/detail/{product['seq']}/"
                         f"{product['rnum']}/{product['subCategorySeq']}"
                     ),
-                    is_limited=self._is_limited(product.get("openTimeEnd")),
+                    **self._sale_period(product.get("openTimeStart"), product.get("openTimeEnd")),
                     nutrition=self._parse_nutrition(row) if row else NutritionInfo(),
                 )
             )
@@ -88,10 +91,24 @@ class McDonaldsCrawler(BaseCrawler):
         return items
 
     @staticmethod
-    def _is_limited(open_time_end: str) -> bool:
-        """상시 메뉴는 판매 종료일이 2099/9999년으로 들어 있음"""
-        year = re.search(r"\d{4}", open_time_end or "")
-        return bool(year) and int(year.group()) < 2090
+    def _parse_date(value: Optional[str]) -> Optional[date]:
+        """'2026.September.17th 00:12' → date(2026, 9, 17)"""
+        match = re.match(r"(\d{4})\.([A-Za-z]+)\.(\d{1,2})", value or "")
+        if not match:
+            return None
+        try:
+            return datetime.strptime(" ".join(match.groups()), "%Y %B %d").date()
+        except ValueError:
+            return None
+
+    @classmethod
+    def _sale_period(cls, open_time_start: Optional[str], open_time_end: Optional[str]) -> dict:
+        """상시 메뉴는 판매 종료일이 2055·2099·9999년처럼 먼 미래로 들어 있음.
+        종료일이 LIMITED_WITHIN_DAYS 안이면 한정 메뉴로 보고 판매 기간을 채움"""
+        end = cls._parse_date(open_time_end)
+        if end is None or (end - date.today()).days > LIMITED_WITHIN_DAYS:
+            return {"is_limited": False}
+        return {"is_limited": True, "released_at": cls._parse_date(open_time_start), "discontinued_at": end}
 
     @staticmethod
     def _parse_nutrition(row: dict) -> NutritionInfo:
